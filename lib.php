@@ -22,7 +22,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 /**
  * Returns the Grade + Lexile option list for the mod_form gradelevel dropdown.
  * Lexile values are the published typical-reader norms for each grade.

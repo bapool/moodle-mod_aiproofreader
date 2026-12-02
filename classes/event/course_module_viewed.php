@@ -24,7 +24,6 @@
 
 namespace mod_aiproofreader\event;
 
-
 /**
  * The mod_aiproofreader course module viewed event class.
  */

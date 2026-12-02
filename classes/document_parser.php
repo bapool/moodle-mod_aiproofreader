@@ -25,7 +25,6 @@
 
 namespace mod_aiproofreader;
 
-
 /**
  * Parser for Word documents (.doc / .docx).
  */

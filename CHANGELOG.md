@@ -2,6 +2,10 @@
 
 All notable changes to AI Proofreader are documented here.
 
+## v0.8.8 (2026120202)
+### Fixed
+- Coding style only, no change in behaviour: fixed the six "Header blocks must be separated by a single blank line" errors (PSR12.Files.FileHeader) reported by moodle-plugin-ci's phpcs run on GitHub. `settings.php` had no blank line after its file docblock; `classes/submission_manager.php`, `classes/document_parser.php`, `classes/event/course_module_viewed.php` and the two `backup/moodle2/*_settingslib.php` files had two. The same double blank line was also removed from `lib.php`, `db/upgrade.php` and the two `backup/moodle2/*_stepslib.php` files, which the checker did not flag.
+
 ## v0.8.7 (2026120201)
 ### Added
 - New setting **Local organizations for the AI to judge** (`piilocalorganizationsaionly`), the organizations counterpart of "Local places for the AI to judge": team, mascot, yearbook and other local organization names that are also ordinary words or names used elsewhere (Blazers, The Flame, Dixie). Never replaced in code; listed in the AI prompt (new `piiredactionlocalorgs` string), and the AI replaces one with `[Organization]` only when the text means the local one.

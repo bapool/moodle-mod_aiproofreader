@@ -25,7 +25,6 @@
 
 namespace mod_aiproofreader;
 
-
 /**
  * Core submission workflow logic: draft, AI feedback, final submission, grading.
  */

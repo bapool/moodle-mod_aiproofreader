@@ -22,6 +22,5 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 // This module has no special settings for restore.
 // This file is required by the restore framework even when empty.
