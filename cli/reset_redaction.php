@@ -20,8 +20,8 @@
  * --test redacts one submission and prints every step without saving.
  * --check lists every redacted copy (draft, final, AI feedback and AI
  * comparison) that still contains the name of
- * anyone enrolled in its course, so you can see whether redaction is
- * working. --reset clears the redacted copies (never the student's original
+ * anyone enrolled in its course, or a local place or organization from the
+ * site settings, so you can see whether redaction is working. --reset clears the redacted copies (never the student's original
  * text), so the nightly task redoes them - for example after the redaction
  * steps are improved. Both can be limited to one course.
  *
@@ -49,7 +49,8 @@ $help = "Check or reset AI Proofreader PII redaction results.
 Options:
 -c, --check         List redacted copies (draft, final, AI feedback, AI
                     comparison) that still contain the name of anyone enrolled
-                    in the course (student, classmate or teacher).
+                    in the course (student, classmate or teacher), or a local
+                    place or organization from the site settings.
 -r, --reset         Clear the redacted copies so the nightly task redoes them.
                     The original text and AI feedback are never changed.
 -t, --test=ID       Redact one submission (by submission id) and print the text
@@ -99,7 +100,7 @@ if ($options['test']) {
             (int) $context->id,
             (int) $submission->userid
         );
-        cli_writeln('--- After the code step (known names and Google links replaced):');
+        cli_writeln('--- After the code step (local places and organizations, known names and Google links replaced):');
         cli_writeln($result['prepared']);
         if ($result['skippedai']) {
             cli_writeln('--- Nothing but placeholders left, so the AI was not called.');
@@ -144,7 +145,10 @@ if ($options['check']) {
                 continue;
             }
             $checked++;
-            $found = \mod_aiproofreader\local\pii_names::find($row->$field, $names);
+            $found = array_merge(
+                \mod_aiproofreader\local\pii_names::find($row->$field, $names),
+                \mod_aiproofreader\local\pii_names::find_local_terms($row->$field)
+            );
             if ($found) {
                 $problems++;
                 cli_writeln("course {$row->course}, \"{$row->name}\", submission {$row->id}, {$label}: "
@@ -154,7 +158,7 @@ if ($options['check']) {
     }
     $rs->close();
 
-    cli_writeln("Checked {$checked} redacted text(s); {$problems} still contain a known name.");
+    cli_writeln("Checked {$checked} redacted text(s); {$problems} still contain a known name, place or organization.");
 }
 
 if ($options['reset']) {

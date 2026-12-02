@@ -93,6 +93,38 @@ if ($ADMIN->fulltree) {
         PARAM_INT
     ));
 
+    $settings->add(new admin_setting_configtextarea(
+        'aiproofreader/piilocalplaces',
+        get_string('piilocalplaces', 'aiproofreader'),
+        get_string('piilocalplaces_desc', 'aiproofreader'),
+        '',
+        PARAM_TEXT
+    ));
+
+    $settings->add(new admin_setting_configtextarea(
+        'aiproofreader/piilocalplacesaionly',
+        get_string('piilocalplacesaionly', 'aiproofreader'),
+        get_string('piilocalplacesaionly_desc', 'aiproofreader'),
+        '',
+        PARAM_TEXT
+    ));
+
+    $settings->add(new admin_setting_configtextarea(
+        'aiproofreader/piilocalorganizations',
+        get_string('piilocalorganizations', 'aiproofreader'),
+        get_string('piilocalorganizations_desc', 'aiproofreader'),
+        '',
+        PARAM_TEXT
+    ));
+
+    $settings->add(new admin_setting_configtextarea(
+        'aiproofreader/piilocalorganizationsaionly',
+        get_string('piilocalorganizationsaionly', 'aiproofreader'),
+        get_string('piilocalorganizationsaionly_desc', 'aiproofreader'),
+        '',
+        PARAM_TEXT
+    ));
+
     $settings->add(new admin_setting_heading(
         'aiproofreader/gradelevelheading',
         get_string('settings_gradelevelheading', 'aiproofreader'),

@@ -250,6 +250,118 @@ class pii_names {
         return array_values($found);
     }
 
+    /** @var string Placeholder for a local town, city, village, township or county. */
+    const TOWN = '[Town]';
+
+    /** @var string Placeholder for a local organization (the school or district, a club, team or mascot). */
+    const ORGANIZATION = '[Organization]';
+
+    /** @var array|null Per-request cache of the local places and organizations lists. */
+    protected static $localterms = null;
+
+    /**
+     * The local places and organizations entered in the site settings
+     * ("Local places to redact" and "Local organizations to redact"), one
+     * per line, mapped to their placeholder and sorted longest first, so
+     * "National Trail High School" is replaced before "National Trail".
+     *
+     * @return array lowercase term => placeholder ("[Town]" or "[Organization]")
+     */
+    public static function local_terms() {
+        if (self::$localterms !== null) {
+            return self::$localterms;
+        }
+
+        $terms = [];
+        $lists = [
+            'piilocalorganizations' => self::ORGANIZATION,
+            'piilocalplaces' => self::TOWN,
+        ];
+        foreach ($lists as $setting => $placeholder) {
+            $lines = preg_split('/\R/u', (string) get_config('aiproofreader', $setting));
+            foreach ($lines as $line) {
+                $line = trim(preg_replace('/\s+/u', ' ', $line));
+                if (\core_text::strlen($line) < self::MIN_LENGTH) {
+                    continue;
+                }
+                $key = \core_text::strtolower($line);
+                if (!isset($terms[$key])) {
+                    $terms[$key] = $placeholder;
+                }
+            }
+        }
+
+        uksort($terms, function ($a, $b) {
+            return \core_text::strlen($b) <=> \core_text::strlen($a);
+        });
+
+        self::$localterms = $terms;
+        return $terms;
+    }
+
+    /**
+     * Clears the cached local places and organizations lists (for unit
+     * tests, or after the settings change within one request).
+     */
+    public static function reset_local_terms_cache() {
+        self::$localterms = null;
+    }
+
+    /**
+     * The regular expression matching one local place or organization as a
+     * whole word or phrase, in any letter case. Any run of spaces or line
+     * breaks between the words of a phrase matches.
+     *
+     * @param string $term
+     * @return string
+     */
+    protected static function term_pattern($term) {
+        $words = preg_split('/\s+/u', $term, -1, PREG_SPLIT_NO_EMPTY);
+        $quoted = array_map(function ($word) {
+            return preg_quote($word, '/');
+        }, $words);
+        return '/(?<![\p{L}\p{N}])' . implode('\s+', $quoted) . '(?![\p{L}\p{N}])/iu';
+    }
+
+    /**
+     * Replaces every local place and organization in the text with its
+     * placeholder. Unlike personal names, these are matched in any letter
+     * case ("eaton" as well as "Eaton"), since the lists hold only local
+     * proper names that the site administrator chose.
+     *
+     * @param string $text
+     * @param array|null $terms As returned by local_terms() (read from the settings if null)
+     * @return string
+     */
+    public static function apply_local_terms($text, ?array $terms = null) {
+        $terms = $terms ?? self::local_terms();
+        foreach ($terms as $term => $placeholder) {
+            $text = preg_replace(self::term_pattern($term), $placeholder, $text);
+        }
+        return $text;
+    }
+
+    /**
+     * The local places and organizations still present in a piece of
+     * (supposedly redacted) text, for spot-checking.
+     *
+     * @param string $text
+     * @param array|null $terms As returned by local_terms() (read from the settings if null)
+     * @return string[] The terms found, as they appear in the text
+     */
+    public static function find_local_terms($text, ?array $terms = null) {
+        $terms = $terms ?? self::local_terms();
+        $found = [];
+        foreach ($terms as $term => $placeholder) {
+            if (preg_match_all(self::term_pattern($term), $text, $matches)) {
+                foreach ($matches[0] as $match) {
+                    $found[$match] = $match;
+                }
+            }
+        }
+        return array_values($found);
+    }
+
     /**
      * Replaces links to Google Docs and Google Drive with "[link]": a link
      * to a student's own document leads to their name. Other web addresses

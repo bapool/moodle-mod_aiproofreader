@@ -23,18 +23,23 @@ namespace mod_aiproofreader\local;
  * cli/reset_redaction.php, so a test shows exactly what the task does.
  *
  * Steps for each text:
- * 1. In code: known names (everyone enrolled in the course, see
+ * 1. In code: the local places and organizations listed in the site
+ *    settings, known names (everyone enrolled in the course, see
  *    {@see pii_names}) and links to Google Docs/Drive are replaced, so they
  *    are never sent to the AI.
  * 2. If nothing but placeholders is left (a draft that was only a link),
  *    that is the result - there is nothing for the AI to do.
- * 3. The AI (Moodle's AI subsystem) redacts everything else.
+ * 3. The AI (Moodle's AI subsystem) redacts everything else. It is also
+ *    given the "Local places for the AI to judge" and "Local organizations
+ *    for the AI to judge" lists, ambiguous local names that it redacts only
+ *    when the sentence uses them for the local place or organization.
  * 4. For texts of MIN_CHECK_LENGTH characters or more, output far shorter or
  *    longer than the text sent is rejected - the AI summarised, refused or
  *    added commentary - and nothing is saved, so the nightly task retries it.
  *    Short texts are exempt: one redaction changes their length a lot, and
  *    a summary isn't a risk there.
- * 5. In code again: known names and links, in case the AI put any back.
+ * 5. In code again: local places and organizations, known names and
+ *    links, in case the AI put any back.
  *
  * @package    mod_aiproofreader
  * @copyright  2026 Brian Pool
@@ -49,6 +54,12 @@ class redactor {
 
     /** @var int Texts shorter than this (in characters) skip the length check. */
     const MIN_CHECK_LENGTH = 500;
+
+    /** @var string[] Every placeholder redaction inserts, in code or by the AI. */
+    const PLACEHOLDERS = [
+        'Fname', 'Lname', '[link]', '[email]', '[phone]', '[address]',
+        pii_names::TOWN, pii_names::ORGANIZATION,
+    ];
 
     /**
      * Redacts one text.
@@ -66,13 +77,13 @@ class redactor {
             'ratio' => 0.0, 'count' => 0, 'skippedai' => false, 'error' => '',
         ];
 
-        // Step 1: known names and Google links, in code.
+        // Step 1: local places and organizations, known names and Google links, in code.
         $knownnames = pii_names::for_course($courseid);
-        $prepared = pii_names::redact_links(pii_names::apply($text, $knownnames));
+        $prepared = self::code_step($text, $knownnames);
         $result['prepared'] = $prepared;
 
         // Step 2: nothing left but placeholders - no AI needed.
-        $remaining = trim(str_replace(['Fname', 'Lname', '[link]', '[email]', '[phone]', '[address]'], '', $prepared));
+        $remaining = trim(str_replace(self::PLACEHOLDERS, '', $prepared));
         if (!preg_match('/[\p{L}\p{N}]/u', $remaining)) {
             $result['skippedai'] = true;
             return self::finish($result, $prepared);
@@ -83,7 +94,10 @@ class redactor {
             $action = new \core_ai\aiactions\generate_text(
                 contextid: $contextid,
                 userid: $userid,
-                prompttext: get_string('piiredactionprompt', 'aiproofreader', $prepared)
+                prompttext: get_string('piiredactionprompt', 'aiproofreader', (object) [
+                    'text' => $prepared,
+                    'localarea' => self::local_area_instruction(),
+                ])
             );
             $response = \core\di::get(\core_ai\manager::class)->process_action($action);
         } catch (\Throwable $e) {
@@ -115,8 +129,66 @@ class redactor {
             return $result;
         }
 
-        // Step 5: known names and links once more, in case the AI put any back.
-        return self::finish($result, pii_names::redact_links(pii_names::apply($raw, $knownnames)));
+        // Step 5: the code step once more, in case the AI put anything back.
+        return self::finish($result, self::code_step($raw, $knownnames));
+    }
+
+    /**
+     * The code-only part of redaction: local places and organizations from
+     * the site settings first (so a phrase such as "New Paris" is replaced
+     * whole), then the names of everyone enrolled in the course, then links
+     * to Google Docs/Drive.
+     *
+     * @param string $text
+     * @param array $knownnames As returned by pii_names::for_course()
+     * @return string
+     */
+    public static function code_step(string $text, array $knownnames): string {
+        $text = pii_names::apply_local_terms($text);
+        $text = pii_names::apply($text, $knownnames);
+        return pii_names::redact_links($text);
+    }
+
+    /**
+     * The extra prompt lines naming the "Local places for the AI to judge"
+     * and "Local organizations for the AI to judge" from the site settings,
+     * or an empty string if both lists are empty. These names are ambiguous
+     * (also people's names, ordinary words or famous places), so the AI
+     * decides from context rather than code replacing them everywhere.
+     *
+     * @return string
+     */
+    public static function local_area_instruction(): string {
+        $lists = [
+            'piilocalplacesaionly' => 'piiredactionlocalarea',
+            'piilocalorganizationsaionly' => 'piiredactionlocalorgs',
+        ];
+        $lines = [];
+        foreach ($lists as $setting => $stringid) {
+            $entries = self::setting_lines($setting);
+            if ($entries) {
+                $lines[] = '- ' . get_string($stringid, 'aiproofreader', implode(', ', $entries));
+            }
+        }
+        return implode("\n", $lines);
+    }
+
+    /**
+     * The non-empty lines of a textarea setting, with spacing tidied and
+     * duplicates (ignoring letter case) removed.
+     *
+     * @param string $setting
+     * @return string[]
+     */
+    protected static function setting_lines(string $setting): array {
+        $entries = [];
+        foreach (preg_split('/\R/u', (string) get_config('aiproofreader', $setting)) as $line) {
+            $line = trim(preg_replace('/\s+/u', ' ', $line));
+            if ($line !== '') {
+                $entries[\core_text::strtolower($line)] = $line;
+            }
+        }
+        return array_values($entries);
     }
 
     /**
@@ -129,12 +201,10 @@ class redactor {
     protected static function finish(array $result, string $redacted): array {
         $result['success'] = true;
         $result['redacted'] = $redacted;
-        $result['count'] = substr_count($redacted, 'Fname')
-            + substr_count($redacted, 'Lname')
-            + substr_count($redacted, '[link]')
-            + substr_count($redacted, '[email]')
-            + substr_count($redacted, '[phone]')
-            + substr_count($redacted, '[address]');
+        $result['count'] = 0;
+        foreach (self::PLACEHOLDERS as $placeholder) {
+            $result['count'] += substr_count($redacted, $placeholder);
+        }
         return $result;
     }
 }

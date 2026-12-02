@@ -2,6 +2,26 @@
 
 All notable changes to AI Proofreader are documented here.
 
+## v0.8.7 (2026120201)
+### Added
+- New setting **Local organizations for the AI to judge** (`piilocalorganizationsaionly`), the organizations counterpart of "Local places for the AI to judge": team, mascot, yearbook and other local organization names that are also ordinary words or names used elsewhere (Blazers, The Flame, Dixie). Never replaced in code; listed in the AI prompt (new `piiredactionlocalorgs` string), and the AI replaces one with `[Organization]` only when the text means the local one.
+- `redactor::local_area_instruction()` now builds a line for each of the two "AI to judge" lists (new helper `setting_lines()`).
+
+### Fixed
+- Upgrading from the first v0.8.6 build to the second one did not purge Moodle's caches, because both had the same version number, so the "Local places for the AI to judge" setting showed `[[piilocalplacesaionly]]`. This version number is new, so the upgrade purges them.
+
+## v0.8.6 (2026120200)
+### Added
+- PII redaction now removes local places and organizations, as the K-12 AI grant's de-identification steps require. Two new site settings under "PII redaction", one entry per line: **Local places to redact** (`piilocalplaces`: towns, cities, villages, townships and counties near the school), replaced with `[Town]`, and **Local organizations to redact** (`piilocalorganizations`: the school and district names, clubs, teams, mascot and other local organizations), replaced with `[Organization]`. Both are replaced in code before the text is sent to the AI and again on the AI's answer, matched as whole words or phrases in any letter case, longest first. Both lists are empty by default.
+- Third new setting, **Local places for the AI to judge** (`piilocalplacesaionly`), for local places whose names are also people's names, ordinary words or famous places elsewhere (Hamilton, Liberty, Gettysburg). These are never replaced in code; they are listed in the AI prompt (new `piiredactionlocalarea` string, via `redactor::local_area_instruction()`) and the AI replaces one with `[Town]` only when the text uses it for the local place.
+- `piiredactionprompt` now takes an object (`{$a->text}`, `{$a->localarea}`) instead of the plain text.
+- New `pii_names::local_terms()`, `apply_local_terms()` and `find_local_terms()`, and `redactor::code_step()`, which runs the local terms, known names and Google links in that order. `redactor::PLACEHOLDERS` lists every placeholder, used for the "nothing but placeholders left" check and the placeholder count.
+- `cli/reset_redaction.php --check` also reports listed local places and organizations still present in a redacted copy.
+
+### Changed
+- The AI redaction prompt (`piiredactionprompt`) now also redacts small local towns, villages, townships, counties and landmarks (`[Town]`) and the student's school or district and local clubs, teams, mascots, churches, businesses and other organizations (`[Organization]`), as a backstop for names missing from the lists. It still keeps states, countries, large well-known cities and national organizations. Before, it was told to keep all place names and the school's name.
+- Existing de-identified copies are not redone automatically. After filling in the lists, run `cli/reset_redaction.php --reset` and then the redaction task. No database changes.
+
 ## v0.8.5 (2026102800)
 ### Added
 - Students whose final submission was returned to draft by their teacher now see a yellow notice at the top of the activity, above Assignment instructions: "Your teacher has returned your final submission to draft status..." (`returnedtodraftnotice`). Before, the only sign was the Moodle notification and email, so a student opening the activity page had no explanation for why their submission was open again. The notice shows while the submission is back at `feedbackready` and has a `finaltimesubmitted`, so it disappears once the student submits their final version again. No database changes.

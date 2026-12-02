@@ -259,10 +259,20 @@ $string['nothingtogradeyet'] = 'This student has not submitted a final version y
 $string['onlinetextlabel'] = 'Your text';
 $string['onlinetextlabelfinal'] = 'Your initial draft should be edited according to the above feedback. Simply submitting the draft could result in a lowered final grade.';
 $string['originalsubmission'] = 'Original:';
+$string['piilocalorganizations'] = 'Local organizations to redact';
+$string['piilocalorganizations_desc'] = 'One per line. The name of your school and district, and its clubs, teams, mascot and other local organizations. Each is replaced with "[Organization]" in the de-identified copies, in code, before the text is sent to the AI, whatever its letter case. Put longer names on their own line as well as shorter ones (for example both "National Trail High School" and "National Trail"). Avoid ordinary words that would also match unrelated text. After changing this list, run cli/reset_redaction.php --reset so existing copies are redone.';
+$string['piilocalorganizationsaionly'] = 'Local organizations for the AI to judge';
+$string['piilocalorganizationsaionly_desc'] = 'One per line. Names of your school\'s teams, mascot, yearbook or other local organizations that are also ordinary words or names used elsewhere (for example Blazers, The Flame, Dixie). They are not replaced in code. Instead the AI is told they are local organizations and decides from the sentence: "I cheer for the Blazers" becomes "I cheer for the [Organization]", while "my new blazer" or "the flame of the candle" is kept. After changing this list, run cli/reset_redaction.php --reset so existing copies are redone.';
+$string['piilocalplaces'] = 'Local places to redact';
+$string['piilocalplaces_desc'] = 'One per line. Towns, cities, villages, townships and counties near your school, which could show where a student lives. Each is replaced with "[Town]" in the de-identified copies, in code, before the text is sent to the AI, whatever its letter case. States, countries and well-known cities elsewhere are not redacted unless you list them. After changing this list, run cli/reset_redaction.php --reset so existing copies are redone.';
+$string['piilocalplacesaionly'] = 'Local places for the AI to judge';
+$string['piilocalplacesaionly_desc'] = 'One per line. Local places whose names are also ordinary words, people\'s names or famous places elsewhere (for example Hamilton, Liberty, Gettysburg, Camden). They are not replaced in code. Instead the AI is told they are in the student\'s local area and decides from the sentence: "my grandma lives in Hamilton" becomes "[Town]", while "Alexander Hamilton" or "the Battle of Camden" is kept. After changing this list, run cli/reset_redaction.php --reset so existing copies are redone.';
 $string['piiredactionbatchsize'] = 'PII redaction batch size';
 $string['piiredactionbatchsize_desc'] = 'Maximum number of draft submissions and, separately, final submissions the nightly PII redaction task will process in a single run. Keeps a large backlog from generating too many AI requests in one night; any submissions left over are simply picked up on the next run.';
 $string['piiredactionenabled'] = 'Enable nightly PII redaction';
 $string['piiredactionenabled_desc'] = 'When enabled, a nightly scheduled task sends any new draft/final submission text, AI feedback and AI comparison to the AI to create a de-identified copy, with personal names and other personal information replaced by generic placeholders. The original text is never changed or removed - the de-identified copy is stored separately, for safer use when releasing student writing publicly. AI-based redaction is not perfect and should still be spot-checked before anything is actually released.';
+$string['piiredactionlocalarea'] = 'These place names are also in the student\'s local area: {$a}. Some of them are also people\'s names, ordinary words or famous places elsewhere. Replace one with "[Town]" only when the text uses it for the local place (where someone lives, visits, shops or goes to school). Keep it when it refers to a person, a historical event or document, a work of fiction, a famous place elsewhere, or is used as an ordinary word.';
+$string['piiredactionlocalorgs'] = 'These names belong to the student\'s school or to local organizations: {$a}. Some of them are also ordinary words or names used elsewhere. Replace one with "[Organization]" only when the text uses it for the local school team, mascot, publication or organization. Keep it when it is used as an ordinary word or refers to something else.';
 $string['piiredactionprompt'] = 'You are redacting personally identifiable information (PII) from a student\'s writing sample before it is used for research or public release. Missing a real person\'s name is a serious privacy failure; replacing an ordinary word by mistake is a minor one. When unsure whether a word is a person\'s name, redact it.
 
 Redact ONLY the following:
@@ -270,16 +280,19 @@ Redact ONLY the following:
 2. Email addresses, replaced with "[email]".
 3. Phone numbers, replaced with "[phone]".
 4. Street addresses, replaced with "[address]".
+5. Names of small towns, villages, townships, counties and local landmarks that could show where the student lives or goes to school, replaced with "[Town]".
+6. Names of the student\'s school or school district, and of local clubs, sports teams, team mascots, churches, businesses and other local organizations, replaced with "[Organization]".
 
 Do NOT redact:
 - Names of historical figures, authors, characters in books, or public figures referenced as part of the assignment\'s subject matter (for example, "George Washington", "Harper Lee", "Atticus Finch").
-- The placeholders "Fname", "Lname" and "[link]", which may already appear in the text - leave them exactly as they are.
-- Class names, school subjects, dates, place names (cities, states, countries) or the name of the school.
+- The placeholders "Fname", "Lname", "[link]", "[Town]" and "[Organization]", which may already appear in the text - leave them exactly as they are.
+- Class names, school subjects, dates, states, countries, large well-known cities (for example "Chicago" or "Paris"), or national and international organizations (for example "NASA" or "the United Nations").
+{$a->localarea}
 
 Do not change, correct, rephrase, summarize, or remove any other part of the text - preserve the original wording, spelling, grammar, punctuation, line breaks and formatting exactly as given, except for the redactions described above. Do not add any commentary, explanation, notes, headings, or quotation marks around the output. Output ONLY the redacted text.
 
 TEXT TO REDACT:
-{$a}';
+{$a->text}';
 $string['pluginadministration'] = 'AI Proofreader administration';
 $string['pluginname'] = 'AI Proofreader';
 $string['privacy:gradesgiven'] = 'Grades given as a teacher';
